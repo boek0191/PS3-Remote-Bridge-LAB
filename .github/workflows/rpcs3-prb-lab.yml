@@ -1,0 +1,207 @@
+name: RPCS3 PRB LAB native
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Plataforma para compilar y ejecutar
+        type: choice
+        options: [windows, linux, both]
+        default: windows
+permissions:
+  contents: read
+concurrency:
+  group: prb-lab-${{ github.ref }}
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
+jobs:
+  patch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          mkdir -p evidence lab
+          unzip -q lab-input.zip -d lab
+          bash lab/ci/checkout.sh rpc 2>&1 | tee evidence/patch.log
+          cd lab
+          python -m unittest prueba_exportar_resultados prueba_cola prueba_unidad 2>&1 | tee ../evidence/unit.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: patch-check
+          path: evidence
+
+  windows:
+    needs: patch
+    if: inputs.platform == 'windows' || inputs.platform == 'both'
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 170
+    env:
+      COMPILER: msvc
+      QT_VER_MAIN: '6'
+      QT_VER: '6.12.1'
+      QT_VER_MSVC: 'msvc2022'
+      QT_DATE: '202611180427'
+      LLVM_VER: '22.1.8'
+      VULKAN_VER: '1.4.341.1'
+      VULKAN_SDK_SHA: 'bcf2d75aa9556889ab974858666e20b3655b6055a0db704ccb47279ff33b5bfe'
+      CCACHE_SHA: '859141059ac950e1e8cd042c66f842f26b9e3a62a1669a69fe6ba180cb58bbdf'
+      QTDIR: 'C:\Qt\6.12.1\msvc2022_64'
+      VULKAN_SDK: 'C:\VulkanSDK\1.4.341.1'
+      CCACHE_BIN_DIR: 'C:\ccache_bin'
+      CCACHE_DIR: 'C:\ccache'
+      CCACHE_MAXSIZE: '1G'
+      DEPS_CACHE_DIR: ./dependency_cache
+      SKIP_RPCS3_TEST: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: nuget/setup-nuget@v4
+      - uses: microsoft/setup-msbuild@v2
+      - uses: actions/cache@v4
+        with:
+          path: C:\ccache
+          key: prb148-win-msvc-${{ runner.os }}-${{ hashFiles('lab-input.zip') }}-${{ github.run_id }}
+          restore-keys: prb148-win-msvc-${{ runner.os }}-${{ hashFiles('lab-input.zip') }}-
+      - name: Checkout and apply patch
+        run: |
+          mkdir -p evidence lab
+          unzip -q lab-input.zip -d lab
+          bash lab/ci/checkout.sh rpc 2>&1 | tee evidence/patch.log
+      - name: Official dependencies and submodules
+        working-directory: rpc
+        run: |
+          nuget restore rpcs3.sln 2>&1 | tee ../evidence/nuget.log
+          bash .ci/setup-windows.sh 2>&1 | tee ../evidence/dependencies.log
+          git submodule status --recursive > ../evidence/submodules.txt
+      - name: Compile and link full x64 executable
+        working-directory: rpc
+        shell: pwsh
+        run: |
+          msbuild rpcs3.sln /p:Configuration=Release /p:Platform=x64 /p:PreferredToolArchitecture=x64 /p:CLToolPath=C:\ccache_bin /p:UseMultiToolTask=true "/p:CustomAfterMicrosoftCommonTargets=$pwd\buildfiles\msvc\ci_only.targets" /bl:../evidence/windows.binlog /v:normal 2>&1 | Tee-Object ../evidence/build.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Stage Windows runtime
+        run: |
+          mkdir -p artifacts
+          python lab/ci/pack148.py windows rpc artifacts/RPCS3-PRB-LAB
+      - name: Validate autonomous loader
+        run: python lab/probar_autonomous.py artifacts/RPCS3-PRB-LAB/emulator/RPCS3-PRB-LAB.exe 2>&1 | tee evidence/autonomous.log
+      - name: Package Windows corresponding source
+        if: always() && hashFiles('artifacts/RPCS3-PRB-LAB/SHA256SUMS') != ''
+        run: |
+          python lab/ci/pack148.py source rpc artifacts/rpcs3-corresponding-source.tar.gz
+          cp lab-input.zip artifacts/
+          cp .github/workflows/rpcs3-prb-lab.yml artifacts/
+          python lab/ci/pack148.py manifest artifacts
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('artifacts/SHA256SUMS') != ''
+        with:
+          name: rpcs3-prb-lab-windows-x64
+          path: artifacts
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-windows
+          path: |
+            evidence
+            lab/resultado-autonomous-*/**/sesion-*/arranque.json
+            lab/resultado-autonomous-*/**/sesion-*/*.log
+            lab/resultado-autonomous-*/**/sesion-*/*.txt
+            lab/resultado-autonomous-*/**/mediciones.json
+            lab/resultado-autonomous-*/**/puente.csv
+          retention-days: 14
+
+  linux:
+    needs: patch
+    if: inputs.platform == 'linux' || inputs.platform == 'both'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: ccache-linux
+          key: prb148-linux-clang-rpcs3-ci-jammy-2.3-${{ hashFiles('lab-input.zip') }}-${{ github.run_id }}
+          restore-keys: prb148-linux-clang-rpcs3-ci-jammy-2.3-${{ hashFiles('lab-input.zip') }}-
+      - name: Checkout and apply patch
+        run: |
+          mkdir -p evidence lab artifacts ccache-linux
+          unzip -q lab-input.zip -d lab
+          bash lab/ci/checkout.sh rpc 2>&1 | tee evidence/patch.log
+      - name: Build in upstream CI container
+        run: |
+          image=rpcs3/rpcs3-ci-jammy@sha256:683af2af13cc99b4e2b59e1cdcd3eaecf76d537a934d208159b3700241d1936f
+          docker pull "$image" 2>&1 | tee evidence/image-pull.log
+          docker image inspect --format '{{index .RepoDigests 0}}' "$image" | tee evidence/image.txt
+          docker run --rm -v "$PWD/rpc:/rpcs3" -v "$PWD/ccache-linux:/root/.ccache" -v "$PWD/artifacts:/root/artifacts" \
+            -e COMPILER=clang -e RUN_UNIT_TESTS=OFF -e DEPLOY_APPIMAGE=false \
+            -e BUILD_ARTIFACTSTAGINGDIRECTORY=/root/artifacts -e ARTDIR=/root/artifacts \
+            -e RELEASE_MESSAGE=/rpcs3/GitHubReleaseMessage.txt "$image" /rpcs3/.ci/build-linux.sh \
+            2>&1 | tee evidence/build.log
+          sudo chown -R "$(id -u):$(id -g)" rpc artifacts ccache-linux
+          git -C rpc submodule status --recursive > evidence/submodules.txt
+      - name: Validate autonomous loader in upstream container
+        run: |
+          image="$(cat evidence/image.txt)"
+          docker run --rm -v "$PWD/rpc:/rpcs3:ro" -v "$PWD/lab:/lab" \
+            -e QT_QPA_PLATFORM=offscreen "$image" \
+            python3 /lab/probar_autonomous.py /rpcs3/build/bin/rpcs3 \
+            2>&1 | tee evidence/autonomous.log
+      - name: Deploy Linux AppImage
+        if: always() && hashFiles('rpc/build/bin/rpcs3') != ''
+        run: |
+          image="$(cat evidence/image.txt)"
+          docker run --rm -v "$PWD/rpc:/rpcs3" -v "$PWD/artifacts:/root/artifacts" \
+            -e DEPLOY_APPIMAGE=true -e BUILD_ARTIFACTSTAGINGDIRECTORY=/root/artifacts \
+            -e ARTDIR=/root/artifacts -e RELEASE_MESSAGE=/rpcs3/GitHubReleaseMessage.txt \
+            "$image" sh -ec 'cd /rpcs3; git config --global --add safe.directory /rpcs3; .ci/deploy-linux.sh x86_64' \
+            2>&1 | tee evidence/appimage.log
+          sudo chown -R "$(id -u):$(id -g)" rpc artifacts
+      - name: Package corresponding source and hash outputs
+        if: always() && hashFiles('artifacts/*.AppImage') != ''
+        run: |
+          test "$(find artifacts -maxdepth 1 -name '*.AppImage' | wc -l)" -eq 1
+          mv artifacts/*.AppImage artifacts/RPCS3-PRB-LAB.AppImage
+          cp evidence/image.txt artifacts/image.txt
+          cp lab/PROCEDENCIA_Y_LICENCIAS.md artifacts/
+          python lab/ci/pack148.py source rpc artifacts/rpcs3-corresponding-source.tar.gz
+          cp lab-input.zip artifacts/
+          cp .github/workflows/rpcs3-prb-lab.yml artifacts/
+          python lab/ci/pack148.py manifest artifacts
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('artifacts/SHA256SUMS') != ''
+        with:
+          name: rpcs3-prb-lab-linux-x64
+          path: artifacts
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-linux
+          path: |
+            evidence
+            lab/resultado-autonomous-*/**/sesion-*/arranque.json
+            lab/resultado-autonomous-*/**/sesion-*/*.log
+            lab/resultado-autonomous-*/**/sesion-*/*.txt
+            lab/resultado-autonomous-*/**/mediciones.json
+            lab/resultado-autonomous-*/**/puente.csv
+          retention-days: 14
