@@ -1,4 +1,4 @@
-name: RPCS3 PRB LAB MC-03 V0.14.10
+name: RPCS3 PRB LAB MC-03B V0.14.11
 on:
   workflow_dispatch:
     inputs:
@@ -33,7 +33,7 @@ jobs:
           g++ -std=c++20 -I rpc/rpcs3/Emu/Cell/Modules lab/ci/test_mc03_gate.cpp -o gate-test
           ./gate-test && echo "PASS MC-03 gate negatives" | tee evidence/gate.log
           cd lab
-          python -m unittest prueba_bnet_perfil prueba_exportar_resultados prueba_cola prueba_unidad 2>&1 | tee ../evidence/unit.log
+          python -m unittest prueba_diagnostico_udp prueba_bnet_perfil prueba_exportar_resultados prueba_cola prueba_unidad 2>&1 | tee ../evidence/unit.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -74,8 +74,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: C:\ccache
-          key: prb1410-win-msvc-${{ runner.os }}-${{ hashFiles('lab-input.zip') }}-${{ github.run_id }}
-          restore-keys: prb1410-win-msvc-${{ runner.os }}-${{ hashFiles('lab-input.zip') }}-
+          key: prb1411-win-msvc-${{ runner.os }}-${{ hashFiles('lab-input.zip') }}-${{ github.run_id }}
+          restore-keys: prb1411-win-msvc-${{ runner.os }}-${{ hashFiles('lab-input.zip') }}-
       - name: Checkout and apply patch
         run: |
           mkdir -p evidence lab
@@ -141,8 +141,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ccache-linux
-          key: prb1410-linux-clang-rpcs3-ci-jammy-2.3-${{ hashFiles('lab-input.zip') }}-${{ github.run_id }}
-          restore-keys: prb1410-linux-clang-rpcs3-ci-jammy-2.3-${{ hashFiles('lab-input.zip') }}-
+          key: prb1411-linux-clang-rpcs3-ci-jammy-2.3-${{ hashFiles('lab-input.zip') }}-${{ github.run_id }}
+          restore-keys: prb1411-linux-clang-rpcs3-ci-jammy-2.3-${{ hashFiles('lab-input.zip') }}-
       - name: Checkout and apply patch
         run: |
           mkdir -p evidence lab artifacts ccache-linux
