@@ -1,4 +1,4 @@
-name: RPCS3 PRB LAB Multi-Game V0.14.12
+name: RPCS3 PRB LAB SF2 Candidate V0.14.12.1
 on:
   workflow_dispatch:
     inputs:
@@ -40,8 +40,10 @@ jobs:
           g++ -std=c++20 -Wall -Wextra -Werror lab/ci/test_hotfix_in_addr.cpp -o ipv4-layout-test
           ./ipv4-layout-test
           echo "PASS IPv4 address byte preservation" | tee evidence/ipv4-layout.log
+          g++ -std=c++20 -Wall -Wextra -Werror -I rpc/rpcs3/Emu/Cell/Modules lab/ci/test_sf_report.cpp -o sf-report-test
+          ./sf-report-test | tee evidence/sf-report.log
           cd lab
-          python -X utf8 -m unittest prueba_multijuego prueba_minecraft_preflight prueba_diagnostico_udp prueba_bnet_perfil prueba_exportar_resultados prueba_cola prueba_unidad 2>&1 | tee ../evidence/unit.log
+          python -X utf8 -m unittest prueba_sf_recovery prueba_multijuego prueba_minecraft_preflight prueba_diagnostico_udp prueba_bnet_perfil prueba_exportar_resultados prueba_cola prueba_unidad 2>&1 | tee ../evidence/unit.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -82,8 +84,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: C:\ccache
-          key: prb14112-win-msvc-${{ runner.os }}-${{ hashFiles('lab-input.zip') }}-${{ github.run_id }}
-          restore-keys: prb14112-win-msvc-${{ runner.os }}-${{ hashFiles('lab-input.zip') }}-
+          key: prb14112-1-win-msvc-${{ runner.os }}-${{ hashFiles('lab-input.zip') }}-${{ github.run_id }}
+          restore-keys: prb14112-1-win-msvc-${{ runner.os }}-${{ hashFiles('lab-input.zip') }}-
       - name: Checkout and apply patch
         run: |
           mkdir -p evidence lab
