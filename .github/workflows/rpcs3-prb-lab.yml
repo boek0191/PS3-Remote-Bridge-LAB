@@ -1,4 +1,4 @@
-name: RPCS3 PRB LAB SF2 Candidate V0.14.12.1
+name: RPCS3 PRB LAB SF2 Deferred V0.14.12.2
 on:
   workflow_dispatch:
     inputs:
@@ -43,7 +43,7 @@ jobs:
           g++ -std=c++20 -Wall -Wextra -Werror -I rpc/rpcs3/Emu/Cell/Modules lab/ci/test_sf_report.cpp -o sf-report-test
           ./sf-report-test | tee evidence/sf-report.log
           cd lab
-          python -X utf8 -m unittest prueba_sf_recovery prueba_multijuego prueba_minecraft_preflight prueba_diagnostico_udp prueba_bnet_perfil prueba_exportar_resultados prueba_cola prueba_unidad 2>&1 | tee ../evidence/unit.log
+          python -X utf8 -m unittest prueba_sf122 prueba_sf_recovery prueba_multijuego prueba_minecraft_preflight prueba_diagnostico_udp prueba_bnet_perfil prueba_exportar_resultados prueba_cola prueba_unidad 2>&1 | tee ../evidence/unit.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -111,6 +111,8 @@ jobs:
         run: python -X utf8 lab/probar_autonomous.py artifacts/RPCS3-PRB-LAB/emulator/RPCS3-PRB-LAB.exe --expect-multi --repeat 2 2>&1 | tee evidence/autonomous.log
       - name: Synthetic installed-game gate
         run: python -X utf8 lab/probar_multijuego_runtime.py artifacts/RPCS3-PRB-LAB/emulator/RPCS3-PRB-LAB.exe 2>&1 | tee evidence/multi-runtime.log
+      - name: Guest passive and deferred controls (cooperative observer)
+        run: python -X utf8 lab/ci/probar_sf_ppu.py artifacts/RPCS3-PRB-LAB/emulator/RPCS3-PRB-LAB.exe sf-ppu-runs 2>&1 | tee evidence/sf-ppu.log
       - name: Package Windows corresponding source
         if: always() && hashFiles('artifacts/RPCS3-PRB-LAB/SHA256SUMS') != ''
         run: |
