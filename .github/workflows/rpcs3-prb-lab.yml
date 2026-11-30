@@ -1,4 +1,4 @@
-name: RPCS3 PRB LAB SF2 Deferred V0.14.12.2
+name: RPCS3 PRB LAB Native Pad V0.14.12.3
 on:
   workflow_dispatch:
     inputs:
