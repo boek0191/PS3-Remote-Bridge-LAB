@@ -1,4 +1,4 @@
-name: RPCS3 PRB LAB Native Pad V0.14.12.3
+name: RPCS3 PRB LAB Native Compatibility V0.14.12.4
 on:
   workflow_dispatch:
     inputs:
@@ -133,6 +133,11 @@ jobs:
           name: logs-windows
           path: |
             evidence
+            sf-ppu-runs/**/sesion-*/*.log
+            sf-ppu-runs/**/sesion-*/*.txt
+            sf-ppu-runs/**/sesion-*/arranque.json
+            sf-ppu-runs/**/bnet.log
+            sf-ppu-runs/**/mediciones.json
             lab/resultado-autonomous-*/**/sesion-*/arranque.json
             lab/resultado-autonomous-*/**/sesion-*/startup.json
             lab/resultado-multi-sintetico-*/**/sesion-*/startup.json
