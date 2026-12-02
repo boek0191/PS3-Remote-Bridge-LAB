@@ -1,4 +1,4 @@
-name: RPCS3 PRB LAB Native Compatibility V0.14.12.4
+name: RPCS3 PRB LAB Multi-Game Recovery V0.14.12.5
 on:
   workflow_dispatch:
     inputs:
@@ -43,7 +43,7 @@ jobs:
           g++ -std=c++20 -Wall -Wextra -Werror -I rpc/rpcs3/Emu/Cell/Modules lab/ci/test_sf_report.cpp -o sf-report-test
           ./sf-report-test | tee evidence/sf-report.log
           cd lab
-          python -X utf8 -m unittest prueba_sf122 prueba_sf_recovery prueba_multijuego prueba_minecraft_preflight prueba_diagnostico_udp prueba_bnet_perfil prueba_exportar_resultados prueba_cola prueba_unidad 2>&1 | tee ../evidence/unit.log
+          python -X utf8 -m unittest prueba_recovery125 prueba_sf122 prueba_sf_recovery prueba_multijuego prueba_minecraft_preflight prueba_diagnostico_udp prueba_bnet_perfil prueba_exportar_resultados prueba_cola prueba_unidad 2>&1 | tee ../evidence/unit.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -136,6 +136,7 @@ jobs:
             sf-ppu-runs/**/sesion-*/*.log
             sf-ppu-runs/**/sesion-*/*.txt
             sf-ppu-runs/**/sesion-*/arranque.json
+            sf-ppu-runs/**/effective-config.yml
             sf-ppu-runs/**/bnet.log
             sf-ppu-runs/**/mediciones.json
             lab/resultado-autonomous-*/**/sesion-*/arranque.json
