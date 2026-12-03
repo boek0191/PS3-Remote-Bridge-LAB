@@ -1,4 +1,4 @@
-name: RPCS3 PRB LAB Multi-Game Recovery V0.14.12.5
+name: RPCS3 PRB LAB Multi-Game Consolidation V0.14.12.6
 on:
   workflow_dispatch:
     inputs:
@@ -137,6 +137,9 @@ jobs:
             sf-ppu-runs/**/sesion-*/*.txt
             sf-ppu-runs/**/sesion-*/arranque.json
             sf-ppu-runs/**/effective-config.yml
+            sf-ppu-runs/**/*.log
+            sf-ppu-runs/**/*.json
+            sf-ppu-runs/**/*.csv
             sf-ppu-runs/**/bnet.log
             sf-ppu-runs/**/mediciones.json
             lab/resultado-autonomous-*/**/sesion-*/arranque.json
